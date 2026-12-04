@@ -4,14 +4,14 @@ This folder is an installable Progressive Web App (PWA), not an APK. It uses And
 
 ## Before using it with the ESP32
 
-The sketch currently sends the full JSON string as one notification. At the default BLE MTU, a notification normally carries only about 20 bytes of characteristic data, so the JSON can be truncated. This app supports a small framed notification protocol. Apply the patch in `ESP32-CHUNK-PATCH.md` to the sketch and upload it to the ESP32. Each BLE notification then stays within 20 bytes and the app reassembles all pieces before JSON parsing.
+The matching ElderCare sketch advertises as `ElderCare_ESP32` and sends telemetry using the Nordic UART service/characteristic UUIDs in `app.js`. Its JSON notifications use a small framed protocol, and the app reassembles the chunks before parsing.
 
-The app also accepts complete raw-JSON notifications as a fallback, but reliable operation with the supplied long JSON requires the firmware patch.
+The app accepts either the framed notifications from the supplied sketch or a complete raw-JSON notification from older firmware. After moving to another ESP32, flash the sketch to that board and reconnect to its BLE advertisement.
 
 ## Serve over HTTPS and install
 
 1. Upload the contents of this folder to a static HTTPS host you control (for example, a GitHub Pages site). Keep all files together in the published root.
-2. On an Android phone, open the HTTPS page in Chrome, turn on Bluetooth, and tap **Scan & connect**. Select `ElderCare_ESP32` and allow the connection.
+2. Flash the matching sketch to the ESP32 and keep `useWiFiMode = false`. On Android, enable Bluetooth, tap **Scan & connect**, and select the newly flashed `ElderCare_ESP32` board. When changing boards, disconnect and scan again; a BLE connection does not move automatically to another board.
 3. In Chrome's menu, choose **Install app** or **Add to Home screen**. Launch ElderCare from its new home-screen icon.
 4. The app reconnects only when you tap Scan & connect; the browser requires a user gesture to show its BLE device chooser.
 
@@ -25,13 +25,16 @@ A desktop Chromium browser may run the app from `http://localhost` (secure-conte
 - Subscribes to GATT notifications and decodes JSON after reassembly.
 - Displays patient name, age, address, phone, heart rate, SpO₂, coordinates, and YES/NO fall/emergency state.
 - Marks YES red with a cross and NO green with a tick.
-- Keeps the last ten heart-rate readings in a live line chart and caches the app shell for offline opening.
+- Shows the latest 20 heart-rate samples in a live line chart above the GPS section.
+- Reassembles the ESP32's framed BLE notifications, updates the map marker from incoming GPS coordinates, and draws the latest 25 fixes as a trail.
+- Uses OpenStreetMap map tiles, which require internet access; the map tiles are not cached for offline use.
 
 ## Limits
 
 - Web Bluetooth is supported in Android Chrome but is not available in every browser/platform; use current Chrome on Android.
 - This is a local monitoring interface. It does not place emergency calls, run continuously in the background, or replace a validated clinical alert system.
-- Your sketch still u`ses fixed HR/SpO₂ placeholder values and fallback coordinates unless the sensor-reading logic is completed.
+- The sketch reports `0` for HR/SpO₂ when its sensor algorithm does not mark a reading valid. The app shows those ESP32 values as received, with a note for a zero heart-rate reading.
+- When GPS has no fix, the supplied sketch sends fallback coordinates (`5.1537, 100.4935`). The app identifies that exact fallback and does not present it as a live GPS fix.
 
 Checking Pages deployment.
 

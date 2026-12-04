@@ -6,7 +6,7 @@
     <title>ElderCare BLE Monitor</title>
     <!-- Leaflet CSS -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=20261204">
     <link rel="manifest" href="manifest.webmanifest">
     <meta name="theme-color" content="#2563eb">
 </head>
@@ -30,6 +30,7 @@
     <main>
         <button id="connect-btn" class="primary-btn">Scan & connect</button>
         <button id="install-btn" class="secondary-btn hidden" style="margin-bottom: 16px;">📥 Download / Install App</button>
+        <p id="ble-data-status" class="ble-data-status">Connect to the ESP32 to view live readings</p>
 
         <section class="card status-card">
             <h2>Waiting for patient data</h2>
@@ -64,20 +65,34 @@
             </section>
         </div>
 
+        <section class="card chart-card">
+            <div class="chart-heading">
+                <div>
+                    <h3>Real-time Telemetry <span>(Heart Rate)</span></h3>
+                    <p id="hr-chart-status" class="chart-status">Waiting for heart-rate data</p>
+                </div>
+                <strong><span id="hr-chart-latest">—</span> <small>bpm</small></strong>
+            </div>
+            <canvas id="hr-chart" role="img" aria-label="Real-time heart-rate chart"></canvas>
+            <div class="chart-axis-labels"><span>Older</span><span>Now</span></div>
+        </section>
+
         <section class="card">
             <h3>GPS Coordinates</h3>
             <p id="gps-coords"><span>—</span></p>
             <p id="gps-address">Waiting for location</p>
+            <p id="gps-updated" class="gps-updated">Waiting for GPS data</p>
         </section>
 
         <section class="card map-card">
             <h3>Live Patient Location (Map)</h3>
             <div id="map"></div>
+            <p class="map-caption">Live marker and recent GPS path from the connected ESP32</p>
         </section>
     </main>
 
     <!-- Leaflet JS -->
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script src="app.js"></script>
+    <script src="app.js?v=20261204"></script>
 </body>
 </html>
