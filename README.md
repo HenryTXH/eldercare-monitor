@@ -23,7 +23,7 @@ A desktop Chromium browser may run the app from `http://localhost` (secure-conte
 
 - Requests only a device named `ElderCare_ESP32`, then connects to the Nordic UART service and TX characteristic UUIDs from your sketch.
 - Subscribes to GATT notifications and decodes JSON after reassembly.
-- Displays patient name, age, address, phone, heart rate, SpO₂, coordinates, and YES/NO fall/emergency state.
+- Displays patient name, age, phone, heart rate, SpO₂, live GPS coordinates, and YES/NO fall/emergency state.
 - Marks YES red with a cross and NO green with a tick.
 - Shows the latest 20 heart-rate samples in a live line chart above the GPS section.
 - Reassembles the ESP32's framed BLE notifications, updates the map marker from incoming GPS coordinates, and draws the latest 25 fixes as a trail.
@@ -35,6 +35,8 @@ A desktop Chromium browser may run the app from `http://localhost` (secure-conte
 - This is a local monitoring interface. It does not place emergency calls, run continuously in the background, or replace a validated clinical alert system.
 - The sketch reports `0` for HR/SpO₂ when its sensor algorithm does not mark a reading valid. The app shows those ESP32 values as received, with a note for a zero heart-rate reading.
 - When GPS has no fix, the supplied sketch sends fallback coordinates (`5.1537, 100.4935`). The app identifies that exact fallback and does not present it as a live GPS fix.
+- The GPS card shows coordinates only. It does not send the wearer's location to an address lookup service.
+- To preserve the exact fall-trigger acceleration, apply `ESP32-FALL-ACCEL-PATCH.md` and upload the updated sketch. Without that firmware field, the app holds its last received accelerometer value because the existing alarm packet reports `accel: 0.0`.
 
 Checking Pages deployment.
 

@@ -12,6 +12,9 @@ const heartRateHistory = [];
 const HR_HISTORY_LIMIT = 20;
 let receivedNotificationCount = 0;
 let noDataTimer;
+let lastAccelerometerValue = null;
+let lastThresholdAcceleration = null;
+let wasFallActive = false;
 
 // PWA Install Prompt handling
 window.addEventListener('beforeinstallprompt', (e) => {
@@ -148,6 +151,9 @@ function resetConnectionStatus(message) {
 
 function clearMonitoringData() {
     receivedNotificationCount = 0;
+    lastAccelerometerValue = null;
+    lastThresholdAcceleration = null;
+    wasFallActive = false;
     clearTimeout(noDataTimer);
     for (const frame of pendingFrames.values()) clearTimeout(frame.timeout);
     pendingFrames.clear();
@@ -166,6 +172,7 @@ function clearMonitoringData() {
     document.getElementById('spo2-value').textContent = '—';
     document.getElementById('spo2-fill').style.width = '0%';
     document.getElementById('accel-value').textContent = '—';
+    document.getElementById('accel-status').textContent = 'Live movement';
     document.getElementById('fall-badge').textContent = '● UNKNOWN';
     document.getElementById('fall-badge').className = 'badge unknown';
     document.getElementById('fall-text').textContent = 'Status unavailable';
@@ -301,7 +308,7 @@ function handleJsonText(value) {
         const statusHeading = document.querySelector('.status-card h2');
         if (data.name !== undefined && statusHeading) statusHeading.textContent = String(data.name);
         const statusParagraphs = document.querySelectorAll('.status-card > p');
-        if (statusParagraphs[0]) statusParagraphs[0].textContent = `Age: ${data.age ?? '—'} | Address: ${data.adr ?? data.address ?? '—'}`;
+        if (statusParagraphs[0]) statusParagraphs[0].textContent = `Age: ${data.age ?? '—'} | Address: live GPS below`;
         if (statusParagraphs[1]) statusParagraphs[1].textContent = `Tel: ${data.phone ?? data.tel ?? '—'}`;
 
         // Heart Rate (Supports hr, heartRate, bpm, heart_rate, pulse)
@@ -333,20 +340,38 @@ function handleJsonText(value) {
             }
         }
 
-        // Accelerometer
-        const accelVal = data.accel !== undefined ? data.accel : (data.acceleration !== undefined ? data.acceleration : data.acc);
-        if (accelVal !== undefined) {
-            const numericAccel = typeof accelVal === 'object' ? Math.sqrt((accelVal.x||0)**2 + (accelVal.y||0)**2 + (accelVal.z||0)**2) : accelVal;
-            document.getElementById('accel-value').textContent = Number(numericAccel).toFixed(2);
-        }
-
         // Fall Detection
         const fallState = data.fall !== undefined ? data.fall : (data.fallDetected !== undefined ? data.fallDetected : data.fall_detected);
+        const fallTextValue = String(fallState).trim().toUpperCase();
+        const fallActive = fallState === true || fallState === 1 || fallTextValue === 'YES' || fallTextValue === 'TRUE';
+        if (!fallActive && wasFallActive) lastThresholdAcceleration = null;
+        wasFallActive = fallActive;
+        const accelVal = data.fallAccel !== undefined ? data.fallAccel :
+            (data.accel !== undefined ? data.accel : (data.acceleration !== undefined ? data.acceleration : data.acc));
+        if (accelVal !== undefined) {
+            const numericAccel = typeof accelVal === 'object' ?
+                Math.sqrt((accelVal.x||0)**2 + (accelVal.y||0)**2 + (accelVal.z||0)**2) : Number(accelVal);
+            if (Number.isFinite(numericAccel) && numericAccel >= 0) {
+                if (fallActive) {
+                    if (numericAccel > 15) lastThresholdAcceleration = numericAccel;
+                    const frozen = numericAccel > 15 ? numericAccel : (lastThresholdAcceleration ?? lastAccelerometerValue);
+                    if (frozen !== null && frozen !== undefined) {
+                        document.getElementById('accel-value').textContent = Number(frozen).toFixed(2);
+                        document.getElementById('accel-status').textContent = frozen > 15 ?
+                            'Impact value held at fall trigger' :
+                            (data.fallAccel !== undefined ? 'Movement value held when SOS triggered' : 'Holding last reading; upload the fallAccel sketch patch');
+                    }
+                } else {
+                    lastAccelerometerValue = numericAccel;
+                    if (numericAccel > 15) lastThresholdAcceleration = numericAccel;
+                    document.getElementById('accel-value').textContent = numericAccel.toFixed(2);
+                    document.getElementById('accel-status').textContent = numericAccel > 15 ? 'Threshold crossed (>15 m/s²)' : 'Live movement';
+                }
+            }
+        }
         if (fallState !== undefined) {
             const fallBadge = document.getElementById('fall-badge');
             const fallText = document.getElementById('fall-text');
-            const fallTextValue = String(fallState).trim().toUpperCase();
-            const fallActive = fallState === true || fallState === 1 || fallTextValue === 'YES' || fallTextValue === 'TRUE';
             if (fallActive) {
                 fallBadge.textContent = "● FALL DETECTED";
                 fallBadge.className = "badge disconnected";
@@ -371,7 +396,7 @@ function handleJsonText(value) {
             Number.isFinite(numericLatitude) && Number.isFinite(numericLongitude) &&
             numericLatitude >= -90 && numericLatitude <= 90 && numericLongitude >= -180 && numericLongitude <= 180) {
             document.getElementById('gps-coords').textContent = `${Number(latitude).toFixed(4)}°, ${Number(longitude).toFixed(4)}°`;
-            document.getElementById('gps-address').textContent = data.address || data.adr || "GPS Lock Acquired";
+            document.getElementById('gps-address').textContent = 'Address lookup is off; see live coordinates and map';
             document.getElementById('gps-updated').textContent =
                 "GPS updated " + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
             
